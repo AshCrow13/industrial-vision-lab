@@ -23,6 +23,18 @@ def load_grayscale(path: Path) -> np.ndarray:
     return gray
 
 
+def save_image(path: Path, image: np.ndarray) -> None:
+    """Write an image to disk using cv2.imencode for Unicode-safe paths."""
+    if image.size == 0:
+        raise ValueError("No se puede guardar una imagen vacia.")
+    ext = path.suffix if path.suffix else ".png"
+    ok, encoded = cv2.imencode(ext, image)
+    if not ok:
+        raise ValueError(f"No se pudo codificar la imagen para: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(encoded.tobytes())
+
+
 def _invert_if_light_background(binary: np.ndarray) -> np.ndarray:
     border_pixels = np.concatenate([binary[0, :], binary[-1, :], binary[:, 0], binary[:, -1]])
     white_border_ratio = (
@@ -41,8 +53,12 @@ def to_binary_mask(
     fixed_threshold: int = 128,
 ) -> np.ndarray:
     """Produce a denoised binary foreground mask using the selected thresholding strategy."""
+    if gray.size == 0:
+        raise ValueError("La imagen de entrada esta vacia.")
     if gray.ndim != 2:
         gray = cv2.cvtColor(gray, cv2.COLOR_BGR2GRAY)
+    if gray.dtype != np.uint8:
+        gray = np.clip(gray, 0, 255).astype(np.uint8)
 
     if mode == "fixed":
         _, binary = cv2.threshold(gray, fixed_threshold, 255, cv2.THRESH_BINARY)
@@ -65,6 +81,7 @@ def to_binary_mask(
         near_binary_ratio = extreme_pixels / float(gray.size)
         if near_binary_ratio > 0.85:
             _, binary = cv2.threshold(gray, 128, 255, cv2.THRESH_BINARY)
+            binary = _invert_if_light_background(binary)
         else:
             blurred = cv2.GaussianBlur(gray, (5, 5), 0)
             _, binary = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)

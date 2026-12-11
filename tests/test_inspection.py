@@ -6,7 +6,7 @@ import pytest
 
 from vision_lab.inspection.blobs import analyze_blobs, render_inspection_overlay
 from vision_lab.inspection.classifier import classify_piece
-from vision_lab.preprocessing import load_grayscale, to_binary_mask
+from vision_lab.preprocessing import load_grayscale, save_image, to_binary_mask
 
 
 @pytest.mark.parametrize(
@@ -67,3 +67,43 @@ def test_blob_inspection_detects_synthetic_spot_anomaly() -> None:
     report = analyze_blobs(canvas, mask)
     assert report.spot_count >= 1
     assert any(b.role == "spot_anomaly" for b in report.blobs)
+
+
+def test_near_binary_light_background_auto_inverts() -> None:
+    canvas = np.full((240, 320), 255, dtype=np.uint8)
+    pts = np.array([[160, 45], [75, 195], [245, 195]], dtype=np.int32)
+    cv2.fillPoly(canvas, [pts], 0)
+
+    mask = to_binary_mask(canvas, mode="auto")
+    border = np.concatenate([mask[0, :], mask[-1, :], mask[:, 0], mask[:, -1]])
+    assert (np.count_nonzero(border > 127) / border.size) < 0.10
+    assert classify_piece(canvas, mask).piece_type == "Hembra"
+
+
+def test_to_binary_mask_rejects_empty_image() -> None:
+    empty = np.empty((0, 0), dtype=np.uint8)
+    with pytest.raises(ValueError):
+        to_binary_mask(empty)
+
+
+def test_depth2_hub_classified_as_secondary_and_indices_ordered(sample_dir: Path) -> None:
+    gray = load_grayscale(sample_dir / "RodamientoMacho.jpg")
+    mask = to_binary_mask(gray, mode="auto")
+    report = analyze_blobs(gray, mask)
+
+    assert report.spot_count == 0
+    assert any(b.role == "secondary_feature" for b in report.blobs)
+    assert [b.index for b in report.blobs] == list(range(len(report.blobs)))
+    areas = [b.area_px for b in report.blobs]
+    assert areas == sorted(areas, reverse=True)
+
+
+def test_save_image_supports_unicode_paths(tmp_path: Path) -> None:
+    img = np.zeros((32, 48, 3), dtype=np.uint8)
+    img[8:24, 12:36] = (0, 200, 120)
+    out = tmp_path / "inspección_señal.png"
+    save_image(out, img)
+
+    assert out.exists() and out.stat().st_size > 0
+    loaded = load_grayscale(out)
+    assert loaded.shape == (32, 48)

@@ -1,7 +1,9 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
+from vision_lab.benchmark.perturbations import apply_scenario
 from vision_lab.matchers import (
     BaseMatcher,
     get_matcher,
@@ -64,8 +66,35 @@ def test_all_matchers_achieve_exact_identity_top1(sample_dir: Path) -> None:
 def test_feature_matchers_handle_blank_image_gracefully(sample_dir: Path) -> None:
     dataset = load_dataset(sample_dir)
     blank = np.zeros((240, 320), dtype=np.uint8)
-    for name in ("orb", "sift", "hu_moments", "hybrid"):
+    for name, _ in list_matchers():
         matcher = get_matcher(name)
         ranked = matcher.rank(blank, blank, dataset)
         assert len(ranked) == len(dataset)
         assert all(c.similarity == 0.0 for c in ranked)
+
+
+def test_hybrid_handles_partial_occlusion_top1(sample_dir: Path) -> None:
+    dataset = load_dataset(sample_dir)
+    matcher = get_matcher("hybrid")
+    prepared_refs = matcher.prepare_dataset(dataset)
+    for sample in dataset:
+        occluded = apply_scenario(sample.gray, "partial_occlusion", seed=42)
+        ranked = matcher.rank(occluded, occluded, dataset, prepared_refs=prepared_refs)
+        assert ranked[0].sample.name == sample.name
+
+
+def test_prepared_rank_matches_uncached_rank(sample_dir: Path) -> None:
+    dataset = load_dataset(sample_dir)
+    for name, _ in list_matchers():
+        matcher = get_matcher(name)
+        prepared_refs = matcher.prepare_dataset(dataset)
+        query = dataset[0]
+        uncached = matcher.rank(query.gray, query.mask, dataset)
+        cached = matcher.rank(query.gray, query.mask, dataset, prepared_refs=prepared_refs)
+        assert [c.sample.name for c in cached] == [c.sample.name for c in uncached]
+        assert [c.similarity for c in cached] == [c.similarity for c in uncached]
+
+
+def test_get_matcher_unknown_raises() -> None:
+    with pytest.raises(ValueError):
+        get_matcher("unknown_matcher")

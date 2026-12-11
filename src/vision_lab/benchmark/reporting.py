@@ -56,75 +56,75 @@ def _build_markdown_report(summaries: list[AlgorithmSummary]) -> str:
 
 
 def _plot_accuracy_chart(summaries: list[AlgorithmSummary], out_path: Path) -> None:
-    plt.style.use("dark_background")
-    fig, ax = plt.subplots(figsize=(9, 4.8), dpi=140)
-    fig.patch.set_facecolor("#0b1120")
-    ax.set_facecolor("#111827")
+    with plt.style.context("dark_background"):
+        fig, ax = plt.subplots(figsize=(9, 4.8), dpi=140)
+        fig.patch.set_facecolor("#0b1120")
+        ax.set_facecolor("#111827")
 
-    algorithms = [s.algorithm for s in summaries]
-    accuracies = [s.accuracy * 100.0 for s in summaries]
-    y_pos = np.arange(len(algorithms))
+        algorithms = [s.algorithm for s in summaries]
+        accuracies = [s.accuracy * 100.0 for s in summaries]
+        y_pos = np.arange(len(algorithms))
 
-    colors = [
-        "#06b6d4" if acc >= 85 else "#f59e0b" if acc >= 60 else "#ef4444"
-        for acc in accuracies
-    ]
-    bars = ax.barh(y_pos, accuracies, color=colors, height=0.58)
-    ax.set_yticks(y_pos, labels=algorithms)
-    ax.invert_yaxis()
-    ax.set_xlim(0, 112)
-    ax.set_xlabel("Precision Top-1 (%)")
-    ax.set_title("Precision global por algoritmo (todas las perturbaciones)")
-    ax.grid(axis="x", linestyle="--", alpha=0.25)
+        colors = [
+            "#06b6d4" if acc >= 85 else "#f59e0b" if acc >= 60 else "#ef4444"
+            for acc in accuracies
+        ]
+        bars = ax.barh(y_pos, accuracies, color=colors, height=0.58)
+        ax.set_yticks(y_pos, labels=algorithms)
+        ax.invert_yaxis()
+        ax.set_xlim(0, 112)
+        ax.set_xlabel("Precision Top-1 (%)")
+        ax.set_title("Precision global por algoritmo (todas las perturbaciones)")
+        ax.grid(axis="x", linestyle="--", alpha=0.25)
 
-    for bar, acc in zip(bars, accuracies, strict=True):
-        ax.text(
-            bar.get_width() + 1.5,
-            bar.get_y() + bar.get_height() / 2.0,
-            f"{acc:.1f}%",
-            va="center",
-            fontsize=9,
-            color="#f1f5f9",
-        )
+        for bar, acc in zip(bars, accuracies, strict=True):
+            ax.text(
+                bar.get_width() + 1.5,
+                bar.get_y() + bar.get_height() / 2.0,
+                f"{acc:.1f}%",
+                va="center",
+                fontsize=9,
+                color="#f1f5f9",
+            )
 
-    fig.tight_layout()
-    fig.savefig(out_path, facecolor=fig.get_facecolor())
-    plt.close(fig)
+        fig.tight_layout()
+        fig.savefig(out_path, facecolor=fig.get_facecolor())
+        plt.close(fig)
 
 
 def _plot_latency_chart(summaries: list[AlgorithmSummary], out_path: Path) -> None:
-    plt.style.use("dark_background")
-    fig, ax = plt.subplots(figsize=(9, 4.5), dpi=140)
-    fig.patch.set_facecolor("#0b1120")
-    ax.set_facecolor("#111827")
+    with plt.style.context("dark_background"):
+        fig, ax = plt.subplots(figsize=(9, 4.5), dpi=140)
+        fig.patch.set_facecolor("#0b1120")
+        ax.set_facecolor("#111827")
 
-    ordered = sorted(summaries, key=lambda s: s.avg_latency_ms)
-    algorithms = [s.algorithm for s in ordered]
-    latencies = [s.avg_latency_ms for s in ordered]
-    y_pos = np.arange(len(algorithms))
+        ordered = sorted(summaries, key=lambda s: s.avg_latency_ms)
+        algorithms = [s.algorithm for s in ordered]
+        latencies = [s.avg_latency_ms for s in ordered]
+        y_pos = np.arange(len(algorithms))
 
-    bars = ax.barh(y_pos, latencies, color="#6366f1", height=0.58)
-    ax.set_yticks(y_pos, labels=algorithms)
-    ax.invert_yaxis()
-    max_lat = max(latencies) if latencies else 1.0
-    ax.set_xlim(0, max_lat * 1.22 if max_lat > 0 else 1.0)
-    ax.set_xlabel("Latencia promedio por consulta contra catalogo (ms)")
-    ax.set_title("Costo computacional por algoritmo")
-    ax.grid(axis="x", linestyle="--", alpha=0.25)
+        bars = ax.barh(y_pos, latencies, color="#6366f1", height=0.58)
+        ax.set_yticks(y_pos, labels=algorithms)
+        ax.invert_yaxis()
+        max_lat = max(latencies) if latencies else 1.0
+        ax.set_xlim(0, max_lat * 1.22 if max_lat > 0 else 1.0)
+        ax.set_xlabel("Latencia promedio por consulta contra catalogo (ms)")
+        ax.set_title("Costo computacional por algoritmo")
+        ax.grid(axis="x", linestyle="--", alpha=0.25)
 
-    for bar, lat in zip(bars, latencies, strict=True):
-        ax.text(
-            bar.get_width() + (max_lat * 0.02 if max_lat > 0 else 0.05),
-            bar.get_y() + bar.get_height() / 2.0,
-            f"{lat:.2f} ms",
-            va="center",
-            fontsize=9,
-            color="#f1f5f9",
-        )
+        for bar, lat in zip(bars, latencies, strict=True):
+            ax.text(
+                bar.get_width() + (max_lat * 0.02 if max_lat > 0 else 0.05),
+                bar.get_y() + bar.get_height() / 2.0,
+                f"{lat:.2f} ms",
+                va="center",
+                fontsize=9,
+                color="#f1f5f9",
+            )
 
-    fig.tight_layout()
-    fig.savefig(out_path, facecolor=fig.get_facecolor())
-    plt.close(fig)
+        fig.tight_layout()
+        fig.savefig(out_path, facecolor=fig.get_facecolor())
+        plt.close(fig)
 
 
 def export_reports(

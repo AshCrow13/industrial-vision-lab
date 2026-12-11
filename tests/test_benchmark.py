@@ -2,14 +2,17 @@ import csv
 import json
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
+import pytest
 
-from vision_lab.benchmark.perturbations import apply_scenario, list_scenarios
+from vision_lab.benchmark.perturbations import apply_scenario, list_scenarios, resolve_scenarios
 from vision_lab.benchmark.reporting import export_reports
 from vision_lab.benchmark.runner import run_benchmark
 from vision_lab.cli import main
-from vision_lab.matchers import resolve_matchers
+from vision_lab.matchers import BaseMatcher, resolve_matchers
 from vision_lab.preprocessing import load_dataset, load_grayscale
+from vision_lab.types import MatchResult
 
 
 def test_perturbations_are_deterministic(sample_dir: Path) -> None:
@@ -99,3 +102,73 @@ def test_cli_smoke_commands(sample_dir: Path, tmp_path: Path) -> None:
     assert (bench_dir / "summary.md").exists()
     assert (bench_dir / "results.csv").exists()
     assert (bench_dir / "metrics.json").exists()
+
+
+def test_resolve_scenarios_unknown_raises() -> None:
+    with pytest.raises(ValueError):
+        resolve_scenarios("unknown_scenario")
+
+
+def test_cli_returns_2_on_invalid_inputs(sample_dir: Path, tmp_path: Path) -> None:
+    assert main(["inspect", str(tmp_path / "missing.png")]) == 2
+    assert (
+        main(
+            [
+                "compare",
+                str(sample_dir / "EspadaMacho.jpg"),
+                "--dataset",
+                str(sample_dir),
+                "--matchers",
+                "nonexistent",
+            ]
+        )
+        == 2
+    )
+    assert (
+        main(
+            [
+                "benchmark",
+                "--dataset",
+                str(sample_dir),
+                "--scenarios",
+                "nonexistent",
+                "--output-dir",
+                str(tmp_path / "out"),
+                "--no-charts",
+            ]
+        )
+        == 2
+    )
+
+
+def test_zero_similarity_tie_is_not_counted_as_correct(sample_dir: Path) -> None:
+    class ZeroMatcher(BaseMatcher):
+        name = "zero_dummy"
+        description = "Always returns 0.0"
+
+        def compare(
+            self,
+            query_gray: np.ndarray,
+            query_mask: np.ndarray,
+            ref_gray: np.ndarray,
+            ref_mask: np.ndarray,
+        ) -> MatchResult:
+            return MatchResult(similarity=0.0)
+
+    dataset = load_dataset(sample_dir)
+    cases, summaries = run_benchmark(dataset, [ZeroMatcher()], scenarios=["identity"])
+    assert all(not c.correct for c in cases)
+    assert all(c.predicted_name == "Sin coincidencia" for c in cases)
+    assert summaries[0].accuracy == 0.0
+
+
+def test_export_reports_does_not_mutate_matplotlib_rcparams(
+    sample_dir: Path, tmp_path: Path
+) -> None:
+    before_facecolor = plt.rcParams["figure.facecolor"]
+    dataset = load_dataset(sample_dir)
+    results, summaries = run_benchmark(
+        dataset, resolve_matchers("template"), scenarios=["identity"]
+    )
+    export_reports(results, summaries, tmp_path, generate_charts=True)
+    assert plt.rcParams["figure.facecolor"] == before_facecolor

@@ -7,5 +7,4 @@ dist/
 build/
 *.egg-info/
 reports/
-reportslatest/
 .DS_Store

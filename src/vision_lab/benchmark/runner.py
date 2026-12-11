@@ -1,5 +1,7 @@
 from collections import defaultdict
 
+import numpy as np
+
 from vision_lab.benchmark.perturbations import DEFAULT_SCENARIOS, apply_scenario
 from vision_lab.matchers.base import BaseMatcher
 from vision_lab.preprocessing import ThresholdMode, to_binary_mask
@@ -22,7 +24,7 @@ def run_benchmark(
     active_scenarios = scenarios if scenarios is not None else list(DEFAULT_SCENARIOS)
     case_results: list[BenchmarkCaseResult] = []
 
-    prepared_queries: list[tuple[str, SampleItem, object, object]] = []
+    prepared_queries: list[tuple[str, SampleItem, np.ndarray, np.ndarray]] = []
     for s_idx, scenario in enumerate(active_scenarios):
         for q_idx, sample in enumerate(dataset):
             perturbed_gray = apply_scenario(sample.gray, scenario, seed=seed + s_idx * 100 + q_idx)
@@ -35,13 +37,18 @@ def run_benchmark(
         algo_cases: list[BenchmarkCaseResult] = []
         scenario_hits: dict[str, list[int]] = defaultdict(list)
         confusions: dict[str, int] = defaultdict(int)
+        prepared_refs = matcher.prepare_dataset(dataset)
 
         for scenario, sample, q_gray, q_mask in prepared_queries:
-            ranked = matcher.rank(q_gray, q_mask, dataset)
+            ranked = matcher.rank(q_gray, q_mask, dataset, prepared_refs=prepared_refs)
             top1 = ranked[0]
             top2_score = ranked[1].similarity if len(ranked) > 1 else 0.0
-            predicted_name = top1.sample.name
-            is_correct = predicted_name == sample.name
+            if top1.similarity <= 0.0:
+                predicted_name = "Sin coincidencia"
+                is_correct = False
+            else:
+                predicted_name = top1.sample.name
+                is_correct = predicted_name == sample.name
             margin = round(top1.similarity - top2_score, 4)
             total_latency = round(sum(c.latency_ms for c in ranked), 3)
 

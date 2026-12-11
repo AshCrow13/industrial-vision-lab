@@ -3,7 +3,7 @@
 Laboratorio modular y **benchmark reproducible de visión artificial industrial** en Python puro, diseñado para experimentar con algoritmos clásicos de OpenCV, análisis estructural de contornos/manchas y evaluación cuantitativa bajo perturbaciones controladas.
 
 > **Relación con el ecosistema:**
-> - Evolución experimental de los scripts de práctica en Python (`Robot-imagen`), complementando al proyecto de portafolio web ([`visual-parts-catalog`](../visual-parts-catalog)).
+> - Evolución experimental de los scripts de práctica en Python (`Robot-imagen`), complementando al proyecto de portafolio web (`visual-parts-catalog`).
 > - Pensado como entorno de pruebas futuras: permite agregar nuevos algoritmos (por ejemplo embeddings ONNX, CLIP o MobileNet) mediante un decorador `@register_matcher` sin modificar el motor de benchmark.
 
 ---

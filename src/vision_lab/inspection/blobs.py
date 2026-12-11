@@ -1,10 +1,21 @@
 import math
+from dataclasses import replace
 
 import cv2
 import numpy as np
 
-from vision_lab.inspection.classifier import classify_piece, extract_primary_contours
+from vision_lab.inspection.classifier import classify_from_contours, extract_primary_indices
 from vision_lab.types import BlobInfo, BlobRole, InspectionReport
+
+
+def _contour_depth(hier: np.ndarray, idx: int) -> int:
+    """Return hierarchy nesting depth (0 for external, odd for holes, even>=2 for islands)."""
+    depth = 0
+    parent = int(hier[idx][3])
+    while parent != -1:
+        depth += 1
+        parent = int(hier[parent][3])
+    return depth
 
 
 def analyze_blobs(
@@ -13,15 +24,22 @@ def analyze_blobs(
     min_area_px: float = 15.0,
 ) -> InspectionReport:
     """Analyze contour hierarchy, cavities, and spot anomalies in a binary mask."""
+    _ = gray
     height, width = binary_mask.shape[:2]
     total_area = float(height * width)
-    classification = classify_piece(gray, binary_mask)
 
     contours, hierarchy = cv2.findContours(
         binary_mask,
         cv2.RETR_TREE,
         cv2.CHAIN_APPROX_SIMPLE,
     )
+    primary_outer_idx, primary_hole_idx, _ = extract_primary_indices(
+        contours, hierarchy, total_area
+    )
+    outer_contour = contours[primary_outer_idx] if primary_outer_idx is not None else None
+    hole_contour = contours[primary_hole_idx] if primary_hole_idx is not None else None
+    classification = classify_from_contours(binary_mask, outer_contour, hole_contour)
+
     if not contours or hierarchy is None:
         return InspectionReport(
             width=width,
@@ -32,10 +50,6 @@ def analyze_blobs(
             cavity_count=0,
             total_blob_area_pct=0.0,
         )
-
-    primary_outer, primary_hole, _ = extract_primary_contours(binary_mask)
-    primary_outer_area = float(cv2.contourArea(primary_outer)) if primary_outer is not None else 0.0
-    primary_hole_area = float(cv2.contourArea(primary_hole)) if primary_hole is not None else 0.0
 
     hier = hierarchy[0]
     blobs: list[BlobInfo] = []
@@ -61,38 +75,35 @@ def analyze_blobs(
         circularity = (4.0 * math.pi * area) / (perimeter**2) if perimeter > 0 else 0.0
         aspect_ratio = bw / float(bh) if bh > 0 else 0.0
         area_pct = (area / total_area) * 100.0 if total_area > 0 else 0.0
-        parent_idx = int(hier[idx][3])
+        depth = _contour_depth(hier, idx)
 
         role: BlobRole
-        if (
-            primary_outer is not None
-            and parent_idx == -1
-            and math.isclose(area, primary_outer_area, rel_tol=1e-4)
-        ):
-            role = "primary_outer"
-        elif parent_idx != -1:
-            if (
-                primary_hole is not None
-                and math.isclose(area, primary_hole_area, rel_tol=1e-4)
-                or area_pct >= 1.0
-            ):
+        if depth == 0:
+            if idx == primary_outer_idx:
+                role = "primary_outer"
+            elif area_pct < 1.5:
+                role = "spot_anomaly"
+                spot_count += 1
+            else:
+                role = "secondary_feature"
+            total_blob_area += area
+        elif depth % 2 == 1:
+            if idx == primary_hole_idx or area_pct >= 1.0:
                 role = "cavity"
                 cavity_count += 1
             else:
                 role = "spot_anomaly"
                 spot_count += 1
-        elif area_pct < 1.5:
-            role = "spot_anomaly"
-            spot_count += 1
         else:
-            role = "secondary_feature"
-
-        if parent_idx == -1:
-            total_blob_area += area
+            if area_pct >= 0.5:
+                role = "secondary_feature"
+            else:
+                role = "spot_anomaly"
+                spot_count += 1
 
         blobs.append(
             BlobInfo(
-                index=len(blobs),
+                index=0,
                 role=role,
                 area_px=round(area, 2),
                 area_pct=round(area_pct, 2),
@@ -105,6 +116,7 @@ def analyze_blobs(
         )
 
     blobs.sort(key=lambda b: b.area_px, reverse=True)
+    blobs = [replace(blob, index=i) for i, blob in enumerate(blobs)]
     total_blob_area_pct = (
         round((total_blob_area / total_area) * 100.0, 2) if total_area > 0 else 0.0
     )

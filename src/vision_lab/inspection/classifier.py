@@ -1,7 +1,47 @@
+from collections.abc import Sequence
+
 import cv2
 import numpy as np
 
 from vision_lab.types import ClassificationResult
+
+
+def extract_primary_indices(
+    contours: Sequence[np.ndarray],
+    hierarchy: np.ndarray | None,
+    total_area: float,
+) -> tuple[int | None, int | None, list[int]]:
+    """Return (outer_idx, hole_idx, significant_external_indices) from cv2.findContours output."""
+    if not contours or hierarchy is None:
+        return None, None, []
+
+    min_sig_area = total_area * 0.005
+    min_primary_area = total_area * 0.01
+
+    hier = hierarchy[0]
+    external_indices = [idx for idx, h in enumerate(hier) if h[3] == -1]
+    significant_external_indices = [
+        idx for idx in external_indices if cv2.contourArea(contours[idx]) >= min_sig_area
+    ]
+
+    valid_externals = [
+        (idx, cv2.contourArea(contours[idx]))
+        for idx in external_indices
+        if cv2.contourArea(contours[idx]) >= min_primary_area
+    ]
+    if not valid_externals:
+        return None, None, significant_external_indices
+
+    outer_idx, _ = max(valid_externals, key=lambda item: item[1])
+
+    child_indices = [idx for idx, h in enumerate(hier) if h[3] == outer_idx]
+    hole_idx: int | None = None
+    if child_indices:
+        best_child_idx = max(child_indices, key=lambda idx: cv2.contourArea(contours[idx]))
+        if cv2.contourArea(contours[best_child_idx]) > 0:
+            hole_idx = best_child_idx
+
+    return outer_idx, hole_idx, significant_external_indices
 
 
 def extract_primary_contours(
@@ -13,47 +53,24 @@ def extract_primary_contours(
         cv2.RETR_TREE,
         cv2.CHAIN_APPROX_SIMPLE,
     )
-    if not contours or hierarchy is None:
-        return None, None, []
-
     total_area = float(binary_mask.shape[0] * binary_mask.shape[1])
-    min_sig_area = total_area * 0.005
-    min_primary_area = total_area * 0.01
-
-    hier = hierarchy[0]
-    external_indices = [idx for idx, h in enumerate(hier) if h[3] == -1]
-    significant_externals = [
-        contours[idx] for idx in external_indices if cv2.contourArea(contours[idx]) >= min_sig_area
-    ]
-
-    valid_externals = [
-        (idx, cv2.contourArea(contours[idx]))
-        for idx in external_indices
-        if cv2.contourArea(contours[idx]) >= min_primary_area
-    ]
-    if not valid_externals:
-        return None, None, significant_externals
-
-    outer_idx, _ = max(valid_externals, key=lambda item: item[1])
-    outer_contour = contours[outer_idx]
-
-    child_indices = [idx for idx, h in enumerate(hier) if h[3] == outer_idx]
-    hole_contour: np.ndarray | None = None
-    if child_indices:
-        best_child_idx = max(child_indices, key=lambda idx: cv2.contourArea(contours[idx]))
-        if cv2.contourArea(contours[best_child_idx]) > 0:
-            hole_contour = contours[best_child_idx]
-
+    outer_idx, hole_idx, sig_indices = extract_primary_indices(contours, hierarchy, total_area)
+    outer_contour = contours[outer_idx] if outer_idx is not None else None
+    hole_contour = contours[hole_idx] if hole_idx is not None else None
+    significant_externals = [contours[idx] for idx in sig_indices]
     return outer_contour, hole_contour, significant_externals
 
 
-def classify_piece(gray: np.ndarray, binary_mask: np.ndarray) -> ClassificationResult:
-    """Classify a binary silhouette as Macho, Hembra, or Indeterminado."""
+def classify_from_contours(
+    binary_mask: np.ndarray,
+    outer_contour: np.ndarray | None,
+    hole_contour: np.ndarray | None,
+) -> ClassificationResult:
+    """Classify a binary silhouette as Macho, Hembra, or Indeterminado from extracted contours."""
     total_pixels = float(binary_mask.size)
     white_pixels = float(cv2.countNonZero(binary_mask))
     white_area_pct = round((white_pixels / total_pixels) * 100.0, 2) if total_pixels else 0.0
 
-    outer_contour, hole_contour, _ = extract_primary_contours(binary_mask)
     if outer_contour is None:
         return ClassificationResult(
             piece_type="Indeterminado",
@@ -102,3 +119,13 @@ def classify_piece(gray: np.ndarray, binary_mask: np.ndarray) -> ClassificationR
         hole_ratio=round(hole_ratio, 4),
         white_area_pct=white_area_pct,
     )
+
+
+def classify_piece(gray: np.ndarray, binary_mask: np.ndarray) -> ClassificationResult:
+    """Classify a binary silhouette as Macho, Hembra, or Indeterminado.
+
+    Note: ``gray`` is accepted for API uniformity with inspection/matcher callers.
+    """
+    _ = gray
+    outer_contour, hole_contour, _ = extract_primary_contours(binary_mask)
+    return classify_from_contours(binary_mask, outer_contour, hole_contour)

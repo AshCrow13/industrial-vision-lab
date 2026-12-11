@@ -1,15 +1,20 @@
 import argparse
+import sys
 from collections.abc import Sequence
 from pathlib import Path
-
-import cv2
 
 from vision_lab.benchmark.perturbations import resolve_scenarios
 from vision_lab.benchmark.reporting import export_reports
 from vision_lab.benchmark.runner import run_benchmark
 from vision_lab.inspection.blobs import analyze_blobs, render_inspection_overlay
 from vision_lab.matchers import list_matchers, resolve_matchers
-from vision_lab.preprocessing import ThresholdMode, load_dataset, load_grayscale, to_binary_mask
+from vision_lab.preprocessing import (
+    ThresholdMode,
+    load_dataset,
+    load_grayscale,
+    save_image,
+    to_binary_mask,
+)
 
 
 def _cmd_list_matchers() -> int:
@@ -52,9 +57,8 @@ def _cmd_inspect(image_path: Path, threshold_mode: ThresholdMode, output_path: P
             )
 
     if output_path is not None:
-        output_path.parent.mkdir(parents=True, exist_ok=True)
         overlay = render_inspection_overlay(gray, report)
-        cv2.imwrite(str(output_path), overlay)
+        save_image(output_path, overlay)
         print(f"\nOverlay guardado en: {output_path}")
 
     return 0
@@ -227,22 +231,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    if args.command == "list-matchers":
-        return _cmd_list_matchers()
-    if args.command == "inspect":
-        return _cmd_inspect(args.image, args.threshold_mode, args.output)
-    if args.command == "compare":
-        return _cmd_compare(args.query, args.dataset, args.matchers, args.threshold_mode)
-    if args.command == "benchmark":
-        return _cmd_benchmark(
-            dataset_dir=args.dataset,
-            matchers_arg=args.matchers,
-            scenarios_arg=args.scenarios,
-            output_dir=args.output_dir,
-            generate_charts=not args.no_charts,
-            seed=args.seed,
-            threshold_mode=args.threshold_mode,
-        )
+    try:
+        if args.command == "list-matchers":
+            return _cmd_list_matchers()
+        if args.command == "inspect":
+            return _cmd_inspect(args.image, args.threshold_mode, args.output)
+        if args.command == "compare":
+            return _cmd_compare(args.query, args.dataset, args.matchers, args.threshold_mode)
+        if args.command == "benchmark":
+            return _cmd_benchmark(
+                dataset_dir=args.dataset,
+                matchers_arg=args.matchers,
+                scenarios_arg=args.scenarios,
+                output_dir=args.output_dir,
+                generate_charts=not args.no_charts,
+                seed=args.seed,
+                threshold_mode=args.threshold_mode,
+            )
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
     parser.error(f"Comando no soportado: {args.command}")
     return 2
 

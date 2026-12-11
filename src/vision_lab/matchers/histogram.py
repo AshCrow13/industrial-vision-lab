@@ -13,6 +13,25 @@ class HistogramMatcher(BaseMatcher):
     name = "histogram"
     description = "Correlacion de histogramas de intensidad en 64 bins (cv2.compareHist)"
 
+    def prepare(self, gray: np.ndarray, mask: np.ndarray) -> np.ndarray | None:
+        _ = mask
+        if gray.size == 0 or float(np.std(gray)) < 1e-6:
+            return None
+        hist = cv2.calcHist([gray], [0], None, [64], [0, 256])
+        cv2.normalize(hist, hist, alpha=0.0, beta=1.0, norm_type=cv2.NORM_MINMAX)
+        return hist
+
+    def compare_prepared(
+        self,
+        query_feat: np.ndarray | None,
+        ref_feat: np.ndarray | None,
+    ) -> MatchResult:
+        if query_feat is None or ref_feat is None:
+            return MatchResult(similarity=0.0, details={"hist_corr": 0.0})
+        corr = float(cv2.compareHist(query_feat, ref_feat, cv2.HISTCMP_CORREL))
+        similarity = clamp01((corr + 1.0) / 2.0)
+        return MatchResult(similarity=similarity, details={"hist_corr": round(corr, 4)})
+
     def compare(
         self,
         query_gray: np.ndarray,
@@ -20,10 +39,7 @@ class HistogramMatcher(BaseMatcher):
         ref_gray: np.ndarray,
         ref_mask: np.ndarray,
     ) -> MatchResult:
-        hist_q = cv2.calcHist([query_gray], [0], None, [64], [0, 256])
-        hist_r = cv2.calcHist([ref_gray], [0], None, [64], [0, 256])
-        cv2.normalize(hist_q, hist_q, alpha=0.0, beta=1.0, norm_type=cv2.NORM_MINMAX)
-        cv2.normalize(hist_r, hist_r, alpha=0.0, beta=1.0, norm_type=cv2.NORM_MINMAX)
-        corr = float(cv2.compareHist(hist_q, hist_r, cv2.HISTCMP_CORREL))
-        similarity = clamp01((corr + 1.0) / 2.0)
-        return MatchResult(similarity=similarity, details={"hist_corr": round(corr, 4)})
+        return self.compare_prepared(
+            self.prepare(query_gray, query_mask),
+            self.prepare(ref_gray, ref_mask),
+        )
