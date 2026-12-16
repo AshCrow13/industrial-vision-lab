@@ -3,7 +3,7 @@
 Laboratorio modular y **benchmark reproducible de visión artificial industrial** en Python puro, diseñado para experimentar con algoritmos clásicos de OpenCV, análisis estructural de contornos/manchas y evaluación cuantitativa bajo perturbaciones controladas.
 
 > **Relación con el ecosistema:**
-> - Evolución experimental de los scripts de práctica en Python (`Robot-imagen`), complementando al proyecto de portafolio web (`visual-parts-catalog`).
+> - Evolución experimental de los scripts de práctica en Python (`Robot-imagen`), complementando al proyecto de portafolio web ([`visual-parts-catalog`](https://github.com/AshCrow13/visual-parts-catalog)).
 > - Pensado como entorno de pruebas futuras: permite agregar nuevos algoritmos (por ejemplo embeddings ONNX, CLIP o MobileNet) mediante un decorador `@register_matcher` sin modificar el motor de benchmark.
 
 ---
@@ -114,3 +114,37 @@ class CustomEmbeddingMatcher(BaseMatcher):
 uv run pytest -v
 uv run ruff check src tests
 ```
+
+---
+
+## Resultados del benchmark
+
+Evaluación completa ejecutada sobre **6 algoritmos × 9 escenarios × 4 piezas** (`216` evaluaciones totales; consulta también [reports/latest/summary.md](reports/latest/summary.md)):
+
+| Algoritmo | Precisión Top-1 | Aciertos | Margen promedio | Latencia por consulta (ms) |
+| :--- | :---: | :---: | :---: | :---: |
+| `hybrid` | 100.0% | 36/36 | +0.536 | 17.98 ms |
+| `hu_moments` | 97.2% | 35/36 | +0.720 | 0.04 ms |
+| `orb` | 97.2% | 35/36 | +0.481 | 4.64 ms |
+| `sift` | 97.2% | 35/36 | +0.395 | 18.26 ms |
+| `template` | 80.6% | 29/36 | +0.168 | 3.13 ms |
+| `histogram` | 52.8% | 19/36 | +0.002 | 0.04 ms |
+
+### Gráficos de precisión y latencia
+
+![Precisión Top-1 por algoritmo y escenario](docs/assets/benchmark_accuracy.png)
+
+![Latencia promedio por consulta](docs/assets/benchmark_latency.png)
+
+### Overlays de inspección estructural
+
+| `EspadaMacho.jpg` (Clasificación: `Macho`, 92%) | `RodamientoHembra.jpg` (Clasificación: `Hembra`, 78%) |
+| :---: | :---: |
+| ![Overlay EspadaMacho](docs/assets/overlay_espada_macho.png) | ![Overlay RodamientoHembra](docs/assets/overlay_rodamiento_hembra.png) |
+
+---
+
+## Ecosistema y licencia
+
+- **Repositorio hermano (aplicación web):** [AshCrow13/visual-parts-catalog](https://github.com/AshCrow13/visual-parts-catalog)
+- **Licencia:** Distribuido bajo licencia MIT. Consulta el archivo [LICENSE](LICENSE) para más detalles.
