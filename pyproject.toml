@@ -7,6 +7,7 @@ name = "industrial-vision-lab"
 version = "0.1.0"
 description = "Laboratorio modular y benchmark reproducible de vision artificial industrial."
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
     "opencv-python-headless>=4.10.0",
