@@ -36,6 +36,7 @@ def resolve_matchers(selection: str | list[str]) -> list[BaseMatcher]:
         raw_tokens = [tok.strip().lower() for tok in selection.split(",") if tok.strip()]
     else:
         raw_tokens = [tok.strip().lower() for tok in selection if tok.strip()]
+    raw_tokens = list(dict.fromkeys(raw_tokens))
 
     if not raw_tokens or "all" in raw_tokens:
         return [_REGISTRY[key]() for key in sorted(_REGISTRY)]

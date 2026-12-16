@@ -75,9 +75,7 @@ def run_benchmark(
         correct_count = sum(1 for c in algo_cases if c.correct)
         accuracy = round(correct_count / total, 4) if total > 0 else 0.0
         avg_margin = round(sum(c.margin for c in algo_cases) / total, 4) if total > 0 else 0.0
-        avg_latency = (
-            round(sum(c.latency_ms for c in algo_cases) / total, 3) if total > 0 else 0.0
-        )
+        avg_latency = round(sum(c.latency_ms for c in algo_cases) / total, 3) if total > 0 else 0.0
         scenario_accuracy = {
             sc: round(sum(vals) / len(vals), 4) for sc, vals in scenario_hits.items() if vals
         }

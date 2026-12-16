@@ -1,3 +1,4 @@
+import math
 import time
 from abc import ABC, abstractmethod
 from typing import Any
@@ -10,7 +11,10 @@ from vision_lab.types import MatchResult, RankedCandidate, SampleItem
 
 def clamp01(value: float) -> float:
     """Clamp a floating-point similarity score to [0.0, 1.0]."""
-    return max(0.0, min(1.0, float(value)))
+    val = float(value)
+    if not math.isfinite(val):
+        return 0.0
+    return max(0.0, min(1.0, val))
 
 
 def letterbox_resize(gray: np.ndarray, size: tuple[int, int] = (320, 240)) -> np.ndarray:

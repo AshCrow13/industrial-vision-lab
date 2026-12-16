@@ -135,6 +135,14 @@ def analyze_blobs(
 def render_inspection_overlay(gray: np.ndarray, report: InspectionReport) -> np.ndarray:
     """Render color-coded bounding boxes, centroids, and classification banner onto a BGR image."""
     bgr = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR) if gray.ndim == 2 else gray.copy()
+    h, w = bgr.shape[:2]
+    min_width = 360
+    scale = 1.0
+    if w > 0 and w < min_width:
+        scale = min_width / float(w)
+        new_w = max(min_width, int(round(w * scale)))
+        new_h = max(1, int(round(h * scale)))
+        bgr = cv2.resize(bgr, (new_w, new_h), interpolation=cv2.INTER_NEAREST)
 
     role_colors: dict[BlobRole, tuple[int, int, int]] = {
         "primary_outer": (0, 220, 120),
@@ -143,24 +151,40 @@ def render_inspection_overlay(gray: np.ndarray, report: InspectionReport) -> np.
         "spot_anomaly": (0, 70, 255),
     }
 
+    thickness = 2 if scale > 1.5 else 1
+    radius = 4 if scale > 1.5 else 3
     for blob in report.blobs:
         color = role_colors[blob.role]
         x, y, bw, bh = blob.bbox
-        cv2.rectangle(bgr, (x, y), (x + bw, y + bh), color, 1)
-        cx, cy = int(round(blob.centroid[0])), int(round(blob.centroid[1]))
-        cv2.circle(bgr, (cx, cy), 3, color, -1)
+        sx = int(round(x * scale))
+        sy = int(round(y * scale))
+        sbw = max(1, int(round(bw * scale)))
+        sbh = max(1, int(round(bh * scale)))
+        cv2.rectangle(bgr, (sx, sy), (sx + sbw, sy + sbh), color, thickness)
+        cx = int(round(blob.centroid[0] * scale))
+        cy = int(round(blob.centroid[1] * scale))
+        cv2.circle(bgr, (cx, cy), radius, color, -1)
 
     header = (
         f"{report.classification.piece_type} ({report.classification.confidence:.0%}) "
         f"| Blobs:{len(report.blobs)} Manchas:{report.spot_count}"
     )
-    cv2.rectangle(bgr, (0, 0), (bgr.shape[1], 22), (18, 24, 38), -1)
+    banner_h = 26
+    bgr = cv2.copyMakeBorder(
+        bgr,
+        banner_h,
+        0,
+        0,
+        0,
+        cv2.BORDER_CONSTANT,
+        value=(18, 24, 38),
+    )
     cv2.putText(
         bgr,
         header,
-        (6, 15),
+        (8, 17),
         cv2.FONT_HERSHEY_SIMPLEX,
-        0.42,
+        0.44,
         (240, 248, 255),
         1,
         cv2.LINE_AA,

@@ -119,7 +119,7 @@ uv run ruff check src tests
 
 ## Resultados del benchmark
 
-Evaluación completa ejecutada sobre **6 algoritmos × 9 escenarios × 4 piezas** (`216` evaluaciones totales; consulta también [reports/latest/summary.md](reports/latest/summary.md)):
+Evaluación completa ejecutada sobre **6 algoritmos × 9 escenarios × 4 piezas** (`216` evaluaciones totales; consulta también [docs/benchmark_summary.md](docs/benchmark_summary.md)):
 
 | Algoritmo | Precisión Top-1 | Aciertos | Margen promedio | Latencia por consulta (ms) |
 | :--- | :---: | :---: | :---: | :---: |

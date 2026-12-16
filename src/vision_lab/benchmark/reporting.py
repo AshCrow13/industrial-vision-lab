@@ -66,8 +66,7 @@ def _plot_accuracy_chart(summaries: list[AlgorithmSummary], out_path: Path) -> N
         y_pos = np.arange(len(algorithms))
 
         colors = [
-            "#06b6d4" if acc >= 85 else "#f59e0b" if acc >= 60 else "#ef4444"
-            for acc in accuracies
+            "#06b6d4" if acc >= 85 else "#f59e0b" if acc >= 60 else "#ef4444" for acc in accuracies
         ]
         bars = ax.barh(y_pos, accuracies, color=colors, height=0.58)
         ax.set_yticks(y_pos, labels=algorithms)

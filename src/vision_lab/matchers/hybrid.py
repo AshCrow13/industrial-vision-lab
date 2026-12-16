@@ -33,9 +33,7 @@ class HybridSiftHuMatcher(BaseMatcher):
         q_type = str(hu_res.details.get("query_type", "Indeterminado"))
         r_type = str(hu_res.details.get("ref_type", "Indeterminado"))
         polarity_mismatch = (
-            q_type in ("Macho", "Hembra")
-            and r_type in ("Macho", "Hembra")
-            and q_type != r_type
+            q_type in ("Macho", "Hembra") and r_type in ("Macho", "Hembra") and q_type != r_type
         )
 
         # HuMomentsMatcher already applies the 0.35 polarity penalty to hu_res.similarity.

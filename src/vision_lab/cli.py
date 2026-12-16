@@ -32,10 +32,7 @@ def _cmd_inspect(image_path: Path, threshold_mode: ThresholdMode, output_path: P
     cls = report.classification
     print(f"Imagen: {image_path}")
     print(f"Dimensiones: {report.width}x{report.height} px")
-    print(
-        f"Clasificacion: {cls.piece_type} "
-        f"(confianza {cls.confidence:.0%}) — {cls.reason}"
-    )
+    print(f"Clasificacion: {cls.piece_type} (confianza {cls.confidence:.0%}) — {cls.reason}")
     print(
         f"Metricas: area_blanca={cls.white_area_pct:.2f}% | "
         f"rectangularidad={cls.rectangularity:.3f} | "
@@ -64,12 +61,22 @@ def _cmd_inspect(image_path: Path, threshold_mode: ThresholdMode, output_path: P
     return 0
 
 
+def _resolve_dataset_dir(dataset_dir: Path) -> Path:
+    """Resolve default 'data/samples' relative to the repository root if missing in CWD."""
+    if dataset_dir == Path("data/samples") and not dataset_dir.exists():
+        fallback = Path(__file__).resolve().parents[2] / "data" / "samples"
+        if fallback.exists():
+            return fallback
+    return dataset_dir
+
+
 def _cmd_compare(
     query_path: Path,
     dataset_dir: Path,
     matchers_arg: str,
     threshold_mode: ThresholdMode,
 ) -> int:
+    dataset_dir = _resolve_dataset_dir(dataset_dir)
     dataset = load_dataset(dataset_dir, threshold_mode=threshold_mode)
     matchers = resolve_matchers(matchers_arg)
 
@@ -96,6 +103,7 @@ def _cmd_benchmark(
     seed: int,
     threshold_mode: ThresholdMode,
 ) -> int:
+    dataset_dir = _resolve_dataset_dir(dataset_dir)
     dataset = load_dataset(dataset_dir, threshold_mode=threshold_mode)
     matchers = resolve_matchers(matchers_arg)
     scenarios = resolve_scenarios(scenarios_arg)

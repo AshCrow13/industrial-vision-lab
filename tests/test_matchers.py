@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from vision_lab.benchmark.perturbations import apply_scenario
+from vision_lab.benchmark.perturbations import apply_scenario, resolve_scenarios
 from vision_lab.matchers import (
     BaseMatcher,
     get_matcher,
@@ -13,6 +13,7 @@ from vision_lab.matchers import (
     resolve_matchers,
     restore_registry,
 )
+from vision_lab.matchers.base import clamp01
 from vision_lab.preprocessing import load_dataset
 from vision_lab.types import MatchResult
 
@@ -98,3 +99,20 @@ def test_prepared_rank_matches_uncached_rank(sample_dir: Path) -> None:
 def test_get_matcher_unknown_raises() -> None:
     with pytest.raises(ValueError):
         get_matcher("unknown_matcher")
+
+
+def test_clamp01_handles_non_finite_values() -> None:
+    assert clamp01(float("nan")) == 0.0
+    assert clamp01(float("inf")) == 0.0
+    assert clamp01(float("-inf")) == 0.0
+    assert clamp01(-0.5) == 0.0
+    assert clamp01(1.5) == 1.0
+    assert clamp01(0.42) == 0.42
+
+
+def test_resolve_deduplicates_preserving_order() -> None:
+    matchers = resolve_matchers("orb, sift, orb, hu_moments, sift")
+    assert [m.name for m in matchers] == ["orb", "sift", "hu_moments"]
+
+    scenarios = resolve_scenarios("rot_90, identity, rot_90, scale_75")
+    assert scenarios == ["rot_90", "identity", "scale_75"]

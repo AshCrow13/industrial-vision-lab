@@ -53,7 +53,10 @@ def test_blob_inspection_and_overlay(sample_dir: Path) -> None:
     assert any(b.role == "cavity" for b in report.blobs)
 
     overlay = render_inspection_overlay(gray, report)
-    assert overlay.shape == (gray.shape[0], gray.shape[1], 3)
+    assert overlay.ndim == 3
+    assert overlay.shape[1] >= 360
+    assert overlay.shape[0] > gray.shape[0]
+    assert overlay.shape[2] == 3
     assert overlay.dtype == np.uint8
 
 

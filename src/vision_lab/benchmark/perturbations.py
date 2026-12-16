@@ -25,6 +25,7 @@ def resolve_scenarios(selection: str | list[str]) -> list[str]:
         tokens = [tok.strip().lower() for tok in selection.split(",") if tok.strip()]
     else:
         tokens = [tok.strip().lower() for tok in selection if tok.strip()]
+    tokens = list(dict.fromkeys(tokens))
 
     if not tokens or "all" in tokens:
         return list(DEFAULT_SCENARIOS)
