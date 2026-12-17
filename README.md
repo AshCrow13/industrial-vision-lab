@@ -1,5 +1,7 @@
 # Industrial Vision Lab (`industrial-vision-lab`)
 
+**Idioma / Language:** **Español** | [English](README.en.md)
+
 Laboratorio modular y **benchmark reproducible de visión artificial industrial** en Python puro, diseñado para experimentar con algoritmos clásicos de OpenCV, análisis estructural de contornos/manchas y evaluación cuantitativa bajo perturbaciones controladas.
 
 > **Relación con el ecosistema:**
