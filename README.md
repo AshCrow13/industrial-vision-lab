@@ -61,6 +61,8 @@ industrial-vision-lab/
 uv sync
 ```
 
+> **Alternativa sin `uv`:** puedes instalar el paquete en modo editable con `pip install -e .` (o `pip install -e ".[dev]"` si instalas las herramientas de desarrollo) y ejecutar directamente `vision-lab ...`.
+
 ### 2. Comandos disponibles
 
 ```bash

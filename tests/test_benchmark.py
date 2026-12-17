@@ -109,6 +109,25 @@ def test_resolve_scenarios_unknown_raises() -> None:
         resolve_scenarios("unknown_scenario")
 
 
+def test_cli_returns_2_on_oserror(
+    sample_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    def _fail_save(_path: Path, _image: object) -> None:
+        raise PermissionError("permiso denegado")
+
+    monkeypatch.setattr("vision_lab.cli.save_image", _fail_save)
+    code = main(
+        [
+            "inspect",
+            str(sample_dir / "EspadaMacho.jpg"),
+            "--output",
+            str(tmp_path / "out.png"),
+        ]
+    )
+    assert code == 2
+    assert "permiso denegado" in capsys.readouterr().err
+
+
 def test_cli_returns_2_on_invalid_inputs(sample_dir: Path, tmp_path: Path) -> None:
     assert main(["inspect", str(tmp_path / "missing.png")]) == 2
     assert (

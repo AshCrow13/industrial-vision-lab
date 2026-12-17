@@ -256,7 +256,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 seed=args.seed,
                 threshold_mode=args.threshold_mode,
             )
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     parser.error(f"Comando no soportado: {args.command}")
